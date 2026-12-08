@@ -19,11 +19,11 @@
   --grid:#dbe4ef;
   --cell:#ffffff;
   --cell-border:#a9b8ca;
-  --edge:#5b6b80;
+  --edge:#56789f;
   --accent:#2563eb;
   --accent-2:#dbeafe;
-  --amber:#e58b00;
-  --amber-2:#fff3d6;
+  --amber:#eab308;
+  --amber-2:#fef9c3;
   --danger:#dc2626;
   --shadow:0 8px 24px rgba(15,23,42,.09);
   --radius:10px;
@@ -40,11 +40,11 @@ html[data-theme="dark"]{
   --grid:#1a2940;
   --cell:#162338;
   --cell-border:#4d6280;
-  --edge:#8aa0ba;
+  --edge:#8fb3dc;
   --accent:#60a5fa;
   --accent-2:#1d3555;
-  --amber:#fbbf24;
-  --amber-2:#3b2f12;
+  --amber:#facc15;
+  --amber-2:#3b3210;
   --danger:#f87171;
   --shadow:0 8px 24px rgba(0,0,0,.28);
   color-scheme:dark;
@@ -167,11 +167,12 @@ button.danger:hover{background:color-mix(in srgb,var(--danger) 9%,var(--panel))}
 .cell{fill:var(--cell);stroke:var(--cell-border);stroke-width:1.5}
 .cell.empty{fill:transparent;stroke:var(--grid);stroke-width:1}
 .cell.used{fill:var(--cell)}
-.cell.selected{stroke:var(--accent);stroke-width:3}
-.cell.related{stroke:var(--amber);stroke-width:2.5}
+.cell.selected{stroke:var(--amber);stroke-width:3;fill:var(--amber-2)}
+.cell.recent-source{stroke:var(--amber);stroke-width:3}
+.cell.related,.cell.recent-target{stroke:var(--accent);stroke-width:2.5}
 .cell.drop{stroke:var(--accent);stroke-width:2.5;stroke-dasharray:6 4;fill:var(--accent-2)}
-.halo{fill:none;stroke:var(--accent);stroke-width:10;opacity:.18}
-.halo.rel{stroke:var(--amber);stroke-width:9;opacity:.2}
+.halo{fill:none;stroke:var(--amber);stroke-width:10;opacity:.2}
+.halo.rel{stroke:var(--accent);stroke-width:9;opacity:.18}
 .edge{fill:none;stroke:var(--edge);stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 .edge.hl{stroke:var(--accent);stroke-width:3}
 .cell-text{fill:var(--ink);text-anchor:middle;font-weight:600}
@@ -197,8 +198,8 @@ button.danger:hover{background:color-mix(in srgb,var(--danger) 9%,var(--panel))}
 .legend{display:grid;gap:7px;font-size:12px;color:var(--muted);margin-top:14px}
 .legend span{display:flex;align-items:center;gap:7px}
 .swatch{width:12px;height:12px;border-radius:3px;border:2px solid var(--line);display:inline-block}
-.swatch.sel{border-color:var(--accent);background:var(--accent-2)}
-.swatch.rel{border-color:var(--amber);background:var(--amber-2)}
+.swatch.sel{border-color:var(--amber);background:var(--amber-2)}
+.swatch.rel{border-color:var(--accent);background:var(--accent-2)}
 .meta{display:flex;align-items:baseline;justify-content:space-between;gap:8px;margin-bottom:10px}
 .meta strong{font-size:16px}
 .meta span{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums}
@@ -405,7 +406,7 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
     <h2>Grid Diagram Editor</h2>
     <p>A small, fast editor for tree maps and block diagrams. Everything is saved in this browser.</p>
     <ol>
-      <li><strong>Select:</strong> tap a cell. Tap a second cell to link or unlink it.</li>
+      <li><strong>Select:</strong> tap a cell. Tap a second cell to link it. Remove a link with <strong>×</strong> in the inspector.</li>
       <li><strong>Edit:</strong> double-click a cell, tap it again, or use the inspector.</li>
       <li><strong>Move:</strong> turn on <strong>Move</strong>, then drag a cell. Drop it on an occupied cell to swap.</li>
       <li><strong>Pan:</strong> drag empty space with the mouse, or scroll / use a trackpad.</li>
@@ -474,6 +475,15 @@ let drag = null;
 let pan = null;
 let renderQueued = false;
 let toastTimer = 0;
+let recentLink = null;
+
+function clearRecent() {
+  recentLink = null;
+}
+
+function markRecent(a, b) {
+  recentLink = { a, b };
+}
 
 /* ------------------------------------------------------------------ state */
 
@@ -486,6 +496,7 @@ function snapshot() {
 }
 
 function pushHistory() {
+  clearRecent();
   hist.push(snapshot());
   if (hist.length > 100) hist.shift();
   future.length = 0;
@@ -493,6 +504,7 @@ function pushHistory() {
 
 function undo() {
   if (!hist.length) return;
+  clearRecent();
   future.push(snapshot());
   const s = hist.pop();
   cells = new Map(s.cells);
@@ -510,6 +522,7 @@ function undo() {
 
 function redo() {
   if (!future.length) return;
+  clearRecent();
   hist.push(snapshot());
   const s = future.pop();
   cells = new Map(s.cells);
@@ -676,6 +689,7 @@ function parseDiagram(data) {
 
 function applyDiagram(parsed, opts) {
   const options = opts || {};
+  clearRecent();
   if (options.history) pushHistory();
   cells = parsed.cells;
   edges = parsed.edges;
@@ -787,14 +801,18 @@ function cellSvg(r, c, used, opts) {
   const y = cellY(r);
   const isSel = interactive && sel === k;
   const isRelated = interactive && !isSel && lit.has(k);
+  const isRecentSource = interactive && !isSel && recentLink && recentLink.a === k;
+  const isRecentTarget = interactive && !isSel && recentLink && recentLink.b === k;
   const isDrop = interactive && dragTarget === k;
   const classes = "cell " + (used.has(k) ? "used" : "empty") +
-    (isSel ? " selected" : "") + (isRelated ? " related" : "") + (isDrop ? " drop" : "");
+    (isSel ? " selected" : "") + (isRelated ? " related" : "") +
+    (isRecentSource ? " recent-source" : "") + (isRecentTarget ? " recent-target" : "") +
+    (isDrop ? " drop" : "");
   const box = 'x="' + x + '" y="' + y + '" width="' + BW + '" height="' + BH + '" rx="7"';
 
   let out = "";
-  if (isSel) out += '<rect class="halo" ' + box + "/>";
-  else if (isRelated) out += '<rect class="halo rel" ' + box + "/>";
+  if (isSel || isRecentSource) out += '<rect class="halo" ' + box + "/>";
+  else if (isRelated || isRecentTarget) out += '<rect class="halo rel" ' + box + "/>";
   out += '<rect class="' + classes + '" ' + box + "/>";
 
   const text = cells.get(k) || "";
@@ -836,7 +854,11 @@ function render() {
   lit = new Set(sel ? related(sel) : []);
 
   let body = "";
-  for (const edge of edges) body += edgeSvg(edge, !!sel && edge.includes(sel));
+  for (const edge of edges) {
+    const recent = recentLink && ((edge[0] === recentLink.a && edge[1] === recentLink.b) ||
+      (edge[0] === recentLink.b && edge[1] === recentLink.a));
+    body += edgeSvg(edge, (!!sel && edge.includes(sel)) || !!recent);
+  }
   for (let r = r0; r < r1; r++) {
     for (let c = c0; c < c1; c++) body += cellSvg(r, c, used, { interactive: true });
   }
@@ -878,6 +900,7 @@ function updateStatus(used) {
   const count = used ? used.size : usedSet().size;
   $("counts").textContent = count + " cell" + (count === 1 ? "" : "s") + " · " + edges.length + " link" + (edges.length === 1 ? "" : "s");
   if (moveMode) $("statusText").textContent = "Move mode — drag a cell to reposition it";
+  else if (recentLink) $("statusText").textContent = "Linked — tap a cell to start the next connection";
   else if (sel) $("statusText").textContent = "Cell " + idOf(sel) + " selected — tap another cell to link";
   else $("statusText").textContent = "Tap a cell to select · tap another to link";
 }
@@ -940,6 +963,7 @@ function syncInspector() {
     go.textContent = idOf(target) + " · " + label;
     go.title = "Go to cell " + idOf(target);
     go.addEventListener("click", () => {
+      clearRecent();
       sel = target;
       editPushed = false;
       syncInspector();
@@ -952,7 +976,7 @@ function syncInspector() {
     remove.textContent = "×";
     remove.title = "Remove this link";
     remove.setAttribute("aria-label", "Remove link to cell " + idOf(target));
-    remove.addEventListener("click", () => toggleLink(sel, target));
+    remove.addEventListener("click", () => unlink(sel, target));
 
     li.appendChild(go);
     li.appendChild(remove);
@@ -964,6 +988,7 @@ function syncInspector() {
 
 function selectCell(k, opts) {
   const options = opts || {};
+  clearRecent();
   if (sel !== k) {
     sel = k;
     editPushed = false;
@@ -977,25 +1002,44 @@ function selectCell(k, opts) {
   }
 }
 
-function toggleLink(a, b) {
+function linkCells(a, b) {
   if (!a || !b || a === b) return;
-  pushHistory();
-  const index = edges.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
-  if (index >= 0) {
-    edges.splice(index, 1);
-    toast("Link removed");
-  } else {
-    edges.push([a, b]);
-    toast("Linked");
+  const exists = edges.some(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  if (exists) {
+    // Tapping an already linked cell should not destroy the link.
+    selectCell(b);
+    toast("Already linked — remove it with × in the inspector");
+    return;
   }
+
+  pushHistory();
+  edges.push([a, b]);
   sanitizeEdges();
-  sel = a;
+  sel = null;
+  editPushed = false;
+  markRecent(a, b);
+  updateRows();
   syncInspector();
   render();
   scheduleSave();
 }
 
+function unlink(a, b) {
+  if (!a || !b) return;
+  const index = edges.findIndex(([x, y]) => (x === a && y === b) || (x === b && y === a));
+  if (index < 0) return;
+  pushHistory();
+  edges.splice(index, 1);
+  sel = a;
+  editPushed = false;
+  syncInspector();
+  render();
+  scheduleSave();
+  toast("Link removed");
+}
+
 function handleTap(k) {
+  clearRecent();
   if (!k) {
     sel = null;
     syncInspector();
@@ -1011,7 +1055,7 @@ function handleTap(k) {
     setTimeout(() => textArea.focus(), 0);
     return;
   }
-  toggleLink(sel, k);
+  linkCells(sel, k);
 }
 
 function deleteSelected() {
@@ -1533,7 +1577,7 @@ function buildSvg() {
   for (const [r, c] of coords) body += cellSvg(r, c, used, { interactive: false });
 
   const style = ".cell{fill:#fff;stroke:#a9b8ca;stroke-width:1.5}.cell.empty{fill:transparent;stroke:#dbe4ef;stroke-width:1}" +
-    ".edge{fill:none;stroke:#5b6b80;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
+    ".edge{fill:none;stroke:#56789f;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}" +
     ".cell-text{fill:#1e293b;text-anchor:middle;font-weight:600}" +
     "text{font-family:ui-sans-serif,system-ui,Arial,sans-serif}";
 
@@ -1675,6 +1719,7 @@ document.addEventListener("keydown", (event) => {
       render();
       scheduleSave();
     }
+    clearRecent();
     sel = null;
     syncInspector();
     render();

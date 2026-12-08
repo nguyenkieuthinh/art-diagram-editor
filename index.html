@@ -135,14 +135,15 @@ button.danger:hover{background:color-mix(in srgb,var(--danger) 9%,var(--panel))}
 }
 #canvas{position:relative;min-height:0;min-width:0;background:var(--board)}
 #board{position:absolute;inset:0;overflow:auto;overscroll-behavior:contain;scrollbar-color:var(--cell-border) transparent}
-#board.panning{cursor:grabbing}
+#board.panning,#board.panning #stage{cursor:grabbing}
 #stage{
   position:relative;
   user-select:none;
   -webkit-user-select:none;
   -webkit-touch-callout:none;
   -webkit-tap-highlight-color:transparent;
-  touch-action:manipulation;
+  touch-action:none;
+  cursor:grab;
 }
 #stage.move-mode{cursor:grab;touch-action:none}
 #stage.move-mode.dragging{cursor:grabbing}
@@ -156,13 +157,13 @@ button.danger:hover{background:color-mix(in srgb,var(--danger) 9%,var(--panel))}
 #emptyHint span{font-size:13px}
 #zoomDock{
   position:absolute;right:10px;bottom:12px;z-index:5;
-  display:none;flex-direction:column;align-items:center;gap:2px;
+  display:none;grid-template-columns:repeat(2,42px);justify-items:center;gap:2px;
   padding:4px;background:var(--panel);border:1px solid var(--line);
   border-radius:12px;box-shadow:var(--shadow);
 }
 #zoomDock button{width:42px;height:42px;min-height:42px;padding:0;border:0;background:transparent;font-size:20px;line-height:1}
 #zoomDock button:hover{background:var(--panel-2)}
-#dockZoomPct{font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;padding:1px 0;cursor:pointer}
+#dockZoomPct{grid-column:1/-1;font-size:10px;color:var(--muted);font-variant-numeric:tabular-nums;padding:1px 0;cursor:pointer}
 
 .cell{fill:var(--cell);stroke:var(--cell-border);stroke-width:1.5}
 .cell.empty{fill:transparent;stroke:var(--grid);stroke-width:1}
@@ -287,14 +288,14 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
   .inspector-actions button{min-height:34px}
   #statusbar{font-size:11px;padding:4px 8px calc(4px + env(safe-area-inset-bottom,0px))}
   #counts{display:none}
-  #zoomDock{display:flex}
+  #zoomDock{display:grid}
   #toast{bottom:calc(44px + env(safe-area-inset-bottom,0px))}
 }
 @media (max-width:520px){
   #title{padding-left:4px}
 }
 @media (max-width:1200px) and (max-height:520px){
-  #zoomDock{flex-direction:row;right:8px;bottom:8px}
+  #zoomDock{right:8px;bottom:8px}
 }
 </style>
 </head>
@@ -315,6 +316,7 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
       <button id="zoomLabel" title="Reset zoom to 100%">100%</button>
       <button id="zoomIn" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="fit" title="Fit diagram to screen">Fit</button>
+      <button id="centerView" title="Center diagram at current zoom" aria-label="Center diagram">◎</button>
     </div>
     <div class="tgroup view-group">
       <button id="moveBtn" aria-pressed="false" title="Move mode: drag cells to reposition">Move</button>
@@ -336,6 +338,8 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
     <button id="mIds" data-cmd="ids">IDs: off</button>
     <button id="mTheme" data-cmd="theme">Theme: light</button>
     <button data-cmd="help">Help</button>
+    <button data-cmd="fit">Fit view</button>
+    <button data-cmd="center">Center view</button>
     <div class="menu-title">File</div>
     <button class="wide" data-cmd="new">New diagram</button>
     <button class="wide" data-cmd="import">Import JSON…</button>
@@ -350,12 +354,13 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
     <div id="board"><div id="stage"></div></div>
     <div id="emptyHint">
       <strong>Tap any cell to begin</strong>
-      <span>Tap a second cell to link them. Your work saves automatically.</span>
+      <span>Tap a second cell to link them. Drag to pan. Your work saves automatically.</span>
     </div>
     <div id="zoomDock" aria-label="Zoom controls">
       <button id="dockZoomIn" title="Zoom in" aria-label="Zoom in">+</button>
       <button id="dockZoomOut" title="Zoom out" aria-label="Zoom out">−</button>
       <button id="dockFit" title="Fit diagram to screen" aria-label="Fit">⤢</button>
+      <button id="dockCenter" title="Center diagram at current zoom" aria-label="Center diagram">◎</button>
       <span id="dockZoomPct" title="Reset zoom to 100%">100%</span>
     </div>
   </section>
@@ -409,8 +414,8 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
       <li><strong>Select:</strong> tap a cell. Tap a second cell to link it. Remove a link with <strong>×</strong> in the inspector.</li>
       <li><strong>Edit:</strong> double-click a cell, tap it again, or use the inspector.</li>
       <li><strong>Move:</strong> turn on <strong>Move</strong>, then drag a cell. Drop it on an occupied cell to swap.</li>
-      <li><strong>Pan:</strong> drag empty space with the mouse, or scroll / use a trackpad.</li>
-      <li><strong>Zoom:</strong> use <kbd>+</kbd> / <kbd>−</kbd> / <kbd>Fit</kbd>, or <kbd>Ctrl</kbd> + wheel.</li>
+      <li><strong>Pan:</strong> drag anywhere (mouse or touch) to move the canvas, or scroll / use a trackpad.</li>
+      <li><strong>Zoom:</strong> use <kbd>+</kbd> / <kbd>−</kbd> / <kbd>Fit</kbd> / <kbd>Center</kbd>, or <kbd>Ctrl</kbd> + wheel.</li>
     </ol>
     <p><strong>On phones and tablets:</strong> use <strong>☰</strong> for file and view actions, tap the bottom bar to open the editor, and use the zoom buttons on the right.</p>
     <p style="margin-bottom:0">Shortcuts: <kbd>Ctrl</kbd>+<kbd>Z</kbd> undo, <kbd>Ctrl</kbd>+<kbd>Shift</kbd>+<kbd>Z</kbd> redo, <kbd>Delete</kbd> delete cell, <kbd>Enter</kbd> edit, arrow keys move selection, <kbd>0</kbd> fit.</p>
@@ -423,13 +428,15 @@ dialog::backdrop{background:rgba(2,6,23,.55)}
 <script>
 "use strict";
 
+if ("scrollRestoration" in history) history.scrollRestoration = "manual";
+
 const STORAGE_KEY = "art-diagram-editor:v1";
 const THEME_KEY = "art-diagram-editor:theme";
 
 const C = 100;
 const CW = 120, CH = 80, BW = 104, BH = 50;
 const PX = (CW - BW) / 2, PY = (CH - BH) / 2;
-const PAD = 12;
+const PAD = 1000;
 const MIN_ZOOM = 0.25, MAX_ZOOM = 2;
 
 const $ = (id) => document.getElementById(id);
@@ -592,6 +599,7 @@ function serialize(withUi) {
       zoom: Math.round(zoom * 1000) / 1000,
       showIds,
       theme,
+      pad: PAD,
       scrollX: Math.round(board.scrollLeft),
       scrollY: Math.round(board.scrollTop),
     };
@@ -902,7 +910,7 @@ function updateStatus(used) {
   if (moveMode) $("statusText").textContent = "Move mode — drag a cell to reposition it";
   else if (recentLink) $("statusText").textContent = "Linked — tap a cell to start the next connection";
   else if (sel) $("statusText").textContent = "Cell " + idOf(sel) + " selected — tap another cell to link";
-  else $("statusText").textContent = "Tap a cell to select · tap another to link";
+  else $("statusText").textContent = "Tap to select · drag to pan";
 }
 
 /* ------------------------------------------------------------------ inspector */
@@ -1144,11 +1152,23 @@ function setZoom(next, keepCenter) {
   if (Math.abs(next - zoom) < 0.001) return;
   const cx = (board.scrollLeft + board.clientWidth / 2) / zoom;
   const cy = (board.scrollTop + board.clientHeight / 2) / zoom;
+  const anchor = sel;
   zoom = next;
   render();
   if (keepCenter !== false) {
-    board.scrollLeft = cx * zoom - board.clientWidth / 2;
-    board.scrollTop = cy * zoom - board.clientHeight / 2;
+    const applyAnchor = () => {
+      if (anchor) {
+        const [r, c] = rc(anchor);
+        board.scrollLeft = (cellX(c) + BW / 2) * zoom - board.clientWidth / 2;
+        board.scrollTop = (cellY(r) + BH / 2) * zoom - board.clientHeight / 2;
+      } else {
+        board.scrollLeft = cx * zoom - board.clientWidth / 2;
+        board.scrollTop = cy * zoom - board.clientHeight / 2;
+      }
+      if (!contentInView()) centerContent();
+    };
+    applyAnchor();
+    requestAnimationFrame(applyAnchor);
   }
   updateToolbar();
   scheduleSave();
@@ -1162,11 +1182,61 @@ const defaultZoom = () => {
   return 1;
 };
 
+function scrollToOrigin() {
+  board.scrollLeft = Math.max(0, PAD * zoom - 24);
+  board.scrollTop = Math.max(0, PAD * zoom - 24);
+}
+
+function restoreScroll(x, y) {
+  const apply = () => {
+    board.scrollLeft = x;
+    board.scrollTop = y;
+  };
+  apply();
+  requestAnimationFrame(apply);
+  setTimeout(apply, 100);
+  setTimeout(apply, 400);
+}
+
+function contentInView() {
+  const used = usedSet();
+  if (!used.size) return true;
+  const coords = [...used].map(rc);
+  const x0 = cellX(Math.min(...coords.map((p) => p[1])));
+  const x1 = cellX(Math.max(...coords.map((p) => p[1]))) + BW;
+  const y0 = cellY(Math.min(...coords.map((p) => p[0])));
+  const y1 = cellY(Math.max(...coords.map((p) => p[0]))) + BH;
+  const vx0 = board.scrollLeft / zoom;
+  const vy0 = board.scrollTop / zoom;
+  const vx1 = (board.scrollLeft + board.clientWidth) / zoom;
+  const vy1 = (board.scrollTop + board.clientHeight) / zoom;
+  return x0 < vx1 && x1 > vx0 && y0 < vy1 && y1 > vy0;
+}
+
+function centerContent() {
+  const used = usedSet();
+  if (!used.size) {
+    scrollToOrigin();
+    return;
+  }
+  const coords = [...used].map(rc);
+  const minR = Math.min(...coords.map((p) => p[0]));
+  const maxR = Math.max(...coords.map((p) => p[0]));
+  const minC = Math.min(...coords.map((p) => p[1]));
+  const maxC = Math.max(...coords.map((p) => p[1]));
+  const x = cellX(minC);
+  const y = cellY(minR);
+  const w = cellX(maxC) + BW - x;
+  const h = cellY(maxR) + BH - y;
+  board.scrollLeft = Math.max(0, (x + w / 2) * zoom - board.clientWidth / 2);
+  board.scrollTop = Math.max(0, (y + h / 2) * zoom - board.clientHeight / 2);
+}
+
 function fitToContent() {
   const used = usedSet();
   if (!used.size) {
     setZoom(defaultZoom(), false);
-    board.scrollTo(0, 0);
+    scrollToOrigin();
     return;
   }
   const coords = [...used].map(rc);
@@ -1188,13 +1258,8 @@ function fitToContent() {
 
 function centerOn(k) {
   const [r, c] = rc(k);
-  const cx = (cellX(c) + BW / 2) * zoom;
-  const cy = (cellY(r) + BH / 2) * zoom;
-  board.scrollTo({
-    left: Math.max(0, cx - board.clientWidth / 2),
-    top: Math.max(0, cy - board.clientHeight / 2),
-    behavior: "smooth",
-  });
+  board.scrollLeft = Math.max(0, (cellX(c) + BW / 2) * zoom - board.clientWidth / 2);
+  board.scrollTop = Math.max(0, (cellY(r) + BH / 2) * zoom - board.clientHeight / 2);
 }
 
 /* ------------------------------------------------------------------ pointer */
@@ -1232,38 +1297,18 @@ stage.addEventListener("pointerdown", (event) => {
   }
 
   const at = cellAt(event);
-
-  if (event.pointerType !== "mouse") {
-    pointer = {
-      id: event.pointerId, kind: at ? "cell" : "empty", key: at ? at.key : null,
-      x: event.clientX, y: event.clientY, moved: false,
-    };
-    if (at && moveMode) {
-      drag = { from: at.key, target: at.key, id: event.pointerId, active: false };
-      sel = at.key;
-      editPushed = false;
-      syncInspector();
-      render();
-    }
-    capture(event.pointerId);
-    return;
-  }
-
-  if (at) {
-    pointer = {
-      id: event.pointerId, kind: "cell", key: at.key,
-      x: event.clientX, y: event.clientY, moved: false,
-    };
-    if (moveMode) {
-      drag = { from: at.key, target: at.key, id: event.pointerId, active: false };
-      sel = at.key;
-      editPushed = false;
-      syncInspector();
-      render();
-    }
-  } else {
-    pan = { x: event.clientX, y: event.clientY, left: board.scrollLeft, top: board.scrollTop, id: event.pointerId, moved: false };
-    board.classList.add("panning");
+  pointer = {
+    id: event.pointerId, kind: at ? "cell" : "empty", key: at ? at.key : null,
+    x: event.clientX, y: event.clientY,
+    startLeft: board.scrollLeft, startTop: board.scrollTop,
+    moved: false, panning: false,
+  };
+  if (at && moveMode) {
+    drag = { from: at.key, target: at.key, id: event.pointerId, active: false };
+    sel = at.key;
+    editPushed = false;
+    syncInspector();
+    render();
   }
   capture(event.pointerId);
 });
@@ -1302,8 +1347,15 @@ addEventListener("pointermove", (event) => {
     return;
   }
 
-  if (pointer.kind === "cell" && !pointer.moved && Math.hypot(dx, dy) > 8) {
+  if (!pointer.moved && Math.hypot(dx, dy) > 7) {
     pointer.moved = true;
+    pointer.panning = true;
+    board.classList.add("panning");
+  }
+  if (pointer.panning) {
+    board.scrollLeft = pointer.startLeft - dx;
+    board.scrollTop = pointer.startTop - dy;
+    return;
   }
 });
 
@@ -1347,6 +1399,7 @@ function finishPointer(event) {
   if (!pointer || event.pointerId !== pointer.id) return;
   const p = pointer;
   pointer = null;
+  board.classList.remove("panning");
   releaseCapture(event.pointerId);
 
   if (!p.moved) {
@@ -1366,7 +1419,10 @@ addEventListener("pointercancel", (event) => {
     dragTarget = null;
     render();
   }
-  if (pointer && event.pointerId === pointer.id) pointer = null;
+  if (pointer && event.pointerId === pointer.id) {
+    pointer = null;
+    board.classList.remove("panning");
+  }
   if (pan && event.pointerId === pan.id) {
     pan = null;
     board.classList.remove("panning");
@@ -1411,6 +1467,7 @@ $("zoomOut").addEventListener("click", () => setZoom(zoom / 1.2));
 $("zoomIn").addEventListener("click", () => setZoom(zoom * 1.2));
 $("zoomLabel").addEventListener("click", () => setZoom(1));
 $("fit").addEventListener("click", fitToContent);
+$("centerView").addEventListener("click", centerContent);
 
 $("moveBtn").addEventListener("click", () => {
   moveMode = !moveMode;
@@ -1479,6 +1536,7 @@ const mobileMenu = $("mobileMenu");
 const menuBtn = $("menuBtn");
 const menuTargets = {
   move: "moveBtn", ids: "idsBtn", theme: "themeBtn", help: "helpBtn",
+  fit: "fit", center: "centerView",
   new: "newBtn", import: "importBtn", json: "exportJson", svg: "exportSvg", png: "exportPng",
 };
 
@@ -1517,6 +1575,7 @@ $("dockZoomIn").addEventListener("click", () => setZoom(zoom * 1.2));
 $("dockZoomOut").addEventListener("click", () => setZoom(zoom / 1.2));
 $("dockZoomPct").addEventListener("click", () => setZoom(1));
 $("dockFit").addEventListener("click", fitToContent);
+$("dockCenter").addEventListener("click", centerContent);
 
 /* ------------------------------------------------------------------ theme */
 
@@ -1825,15 +1884,19 @@ function boot() {
       syncInspector();
       lastSaved = new Date();
       updateSaveState("Restored");
-      requestAnimationFrame(() => {
-        if (Number.isFinite(Number(ui.scrollX)) && Number.isFinite(Number(ui.scrollY))) {
-          board.scrollLeft = Number(ui.scrollX);
-          board.scrollTop = Number(ui.scrollY);
-        } else if (usedSet().size) {
-          fitToContent();
-        }
-        requestRender();
-      });
+      const sameLayout = Number(ui.pad) === PAD;
+      if (!usedSet().size) {
+        scrollToOrigin();
+        requestAnimationFrame(scrollToOrigin);
+        setTimeout(scrollToOrigin, 100);
+      } else if (sameLayout && Number.isFinite(Number(ui.scrollX)) && Number.isFinite(Number(ui.scrollY))) {
+        restoreScroll(Number(ui.scrollX), Number(ui.scrollY));
+      } else {
+        fitToContent();
+        requestAnimationFrame(fitToContent);
+        setTimeout(fitToContent, 100);
+      }
+      requestAnimationFrame(requestRender);
       return;
     } catch (err) {
       try { localStorage.removeItem(STORAGE_KEY); } catch (e) { /* no-op */ }
@@ -1845,6 +1908,8 @@ function boot() {
   updateRows();
   render();
   syncInspector();
+  scrollToOrigin();
+  requestAnimationFrame(() => { scrollToOrigin(); setTimeout(scrollToOrigin, 80); });
   updateSaveState("Autosave on");
 }
 
